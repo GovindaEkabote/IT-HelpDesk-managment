@@ -1,0 +1,8 @@
+// GET     /api-v1/users            (get all users)
+// POST    /api-v1/users            (create user)
+// GET     /api-v1/users/:id        (get user by ID)
+// PUT     /api-v1/users/:id        (update user)
+// DELETE  /api-v1/users/:id        (delete user)
+// GET     /api-v1/users/me         (get current user profile)
+// PUT     /api-v1/users/me         (update own profile)
+// GET     /api-v1/users/department/:departmentId  (users by department)
