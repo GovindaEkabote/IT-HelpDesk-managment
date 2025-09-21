@@ -1,6 +1,6 @@
 import pool from "../config/db.js";
 
-export const createUser = {
+export const userModel = {
   // Find user by email or employee_id
   async findByEmailOrEmployeeId(email, employee_id) {
     const result = await pool.query(
@@ -8,6 +8,14 @@ export const createUser = {
       [email, employee_id]
     );
     return result.rows[0]; // returns user if found
+  },
+
+  async findById(id) {
+    const result = await pool.query(
+      "SELECT id, employee_id, email, first_name, last_name, role, department_id, reporting_manager_id, created_at FROM users WHERE id = $1",
+      [id]
+    );
+    return result.rows[0];
   },
 
   async create(userData) {
@@ -42,5 +50,32 @@ export const createUser = {
 
     const result = await pool.query(query, values);
     return result.rows[0];
+  },
+  async saveRefreshToken(userId, refreshToken) {
+    await pool.query("UPDATE users SET refresh_token = $1 WHERE id = $2", [
+      refreshToken,
+      userId,
+    ]);
+  },
+
+  async removeRefreshToken(userId) {
+    await pool.query("UPDATE users SET refresh_token = NULL WHERE id = $1", [
+      userId,
+    ]);
+  },
+
+  async findByRefreshToken(refreshToken) {
+    const result = await pool.query(
+      "SELECT * FROM users WHERE refresh_token = $1 LIMIT 1",
+      [refreshToken]
+    );
+    return result.rows[0];
+  },
+
+  async findAll() {
+    const result = await pool.query(
+      "SELECT id, employee_id, email, first_name, last_name, role, department_id, reporting_manager_id, created_at FROM users ORDER BY id DESC"
+    );
+    return result.rows;
   },
 };

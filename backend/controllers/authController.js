@@ -1,5 +1,7 @@
 import bcrypt from "bcryptjs";
-import { createUser } from "../models/userModel.js";
+import { userModel } from "../models/userModel.js";
+import { DepartmentModel } from "../models/departmentModel.js";
+import jwt from "jsonwebtoken";
 
 export const register = async (req, res) => {
   try {
@@ -20,16 +22,43 @@ export const register = async (req, res) => {
         message: "Employee ID, Email, and Password are required",
       });
     }
-    const existingUser = await findByEmailOrEmployeeId(email, employee_id);
+    const existingUser = await userModel.findByEmailOrEmployeeId(
+      email,
+      employee_id
+    );
     if (existingUser) {
       return res.status(400).json({
         status: "Failed",
         message: "Email or Employee ID already exists",
       });
     }
+    if (department_id) {
+      const department = await DepartmentModel.findById(department_id);
+      if (!department) {
+        return res.status(400).json({
+          status: "Failed",
+          message: `Department ID ${department_id} does not exist`,
+        });
+      }
+    }
+    let managerName = null;
+    if (reporting_manager_id) {
+      const manager = await userModel.findById(reporting_manager_id);
+      if (!manager) {
+        return res.status(400).json({
+          status: "Failed",
+          message: `Reporting Manager ID ${reporting_manager_id} does not exist`,
+        });
+      }
+      // Optional: check if role === 'team_lead'
+      if (manager.role.toLowerCase() === "team_lead") {
+        managerName = `${manager.first_name} ${manager.last_name}`;
+      }
+    }
+
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(password, salt);
-    const newUser = await createUser({
+    const newUser = await userModel.create({
       employee_id,
       email,
       first_name,
@@ -39,10 +68,18 @@ export const register = async (req, res) => {
       department_id,
       reporting_manager_id,
     });
+    // Generate tokens immediately
+    const payload = { id: newUser.id, role: newUser.role };
+    const accessToken = jwt.sign(payload, process.env.ACCESS_TOKEN_SECRET, { expiresIn: process.env.ACCESS_TOKEN_EXPIRES });
+    const refreshToken = jwt.sign(payload, process.env.REFRESH_TOKEN_SECRET, { expiresIn: process.env.REFRESH_TOKEN_EXPIRES });
+
+    // Save refresh token in DB
+    await userModel.saveRefreshToken(newUser.id, refreshToken);
+
     res.status(201).json({
       status: "Success",
       message: "User registered successfully",
-      data: newUser,
+      data: { ...newUser, team_lead_name: managerName, accessToken, refreshToken },
     });
   } catch (error) {
     console.error("Error registering user:", error.message);
