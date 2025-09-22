@@ -25,7 +25,7 @@ router.post("/login", login);
 router.post("/logout", logout);
 
 // POST /api-v1/auth/refresh-token
-router.post("/refresh-token", refreshToken);
+router.post("/refreshtoken", refreshToken);
 
 // GET /api-v1/auth/me
 router.get("/me", getProfile);

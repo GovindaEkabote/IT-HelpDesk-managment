@@ -52,16 +52,45 @@ export const userModel = {
     return result.rows[0];
   },
   async saveRefreshToken(userId, refreshToken) {
-    await pool.query("UPDATE users SET refresh_token = $1 WHERE id = $2", [
-      refreshToken,
-      userId,
-    ]);
-  },
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    
+    const result = await client.query(
+      'UPDATE users SET refresh_token = $1 WHERE id = $2 RETURNING id, refresh_token',
+      [refreshToken, userId]
+    );
+    
+    await client.query('COMMIT');
+    console.log('Refresh token saved:', result.rows[0]);
+    return result.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Error saving refresh token:', err);
+    throw err;
+  } finally {
+    client.release();
+  }
+},
 
   async removeRefreshToken(userId) {
-    await pool.query("UPDATE users SET refresh_token = NULL WHERE id = $1", [
-      userId,
-    ]);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query(
+        "UPDATE users SET refresh_token = NULL WHERE id = $1 RETURNING *",
+        [userId]
+      );
+      await client.query("COMMIT");
+      console.log("Removed refresh token:", result.rows[0]);
+      return result.rows[0];
+    } catch (err) {
+      await client.query("ROLLBACK");
+      console.error("Error removing refresh token:", err);
+      throw err;
+    } finally {
+      client.release();
+    }
   },
 
   async findByRefreshToken(refreshToken) {
